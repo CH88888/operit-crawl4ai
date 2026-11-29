@@ -2,7 +2,7 @@
 
 > Operit 脚本包：直连 [Crawl4AI Cloud](https://crawl4ai.com) REST API 的网页抓取工具集。
 
-工具定义内嵌在脚本的 `METADATA` 里，**0 秒启动，无 MCP 握手**。安装后由 AI 直接调用，跟你装的其他网络脚本包（tavily / firecrawl / anysearch）用法一致。
+工具定义内嵌在脚本的 `METADATA` 里，**0 秒启动，无 MCP 握手**。安装后由 AI 直接调用。
 
 ## 项目来源
 
