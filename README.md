@@ -25,11 +25,25 @@
 |---|---|---|
 | `scrape` | 网页转干净 Markdown | `url` |
 | `extract` | 自然语言描述 → 结构化数据行 | `instruction` + (`url`/`content`) |
-| `site` | 全站爬取（异步任务） | `url` |
 | `search` | 联网搜索，可带页面正文 | `q` |
 | `serp` | Google 搜索结果（排名/标题/URL/摘要） | `q` |
 | `answer` | 带来源的问答 | `q` |
-| `job` | 查询异步爬取任务状态 | `id` |
+
+> 旧版的 `site` / `job` 已移除：云端全站爬取结果需要 `GET /tools/jobs/{id}/results` 才能取回，本包未封装该端点，留着只能提交任务却拿不到正文。日常抓单页用 `scrape`，结构化抽取用 `extract` 即可。
+
+### extract 的 schema 写法（重要）
+
+`extract` 可选传 `schema` 约束输出类型。**顶层必须是数组，描述「单条记录」的形状**：
+
+```json
+[{"type":"object","properties":{"title":{"type":"string"},"price":{"type":"string"}},"required":["title","price"]}]
+```
+
+不要写成 `{"type":"object","properties":{"items":{"type":"array",...}}}` 这种对象套数组——会导致抽取为空且照样扣费。本包已内置防呆：检测到对象套数组会自动解包。拿不准就不传 `schema`，直接用 `instruction` 描述字段，更便宜也更准。
+
+### serp 的 num 参数
+
+必须是 10 的倍数、最大 100（云端 API 约束，默认 10）。
 
 ## 安装
 
