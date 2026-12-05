@@ -8,8 +8,8 @@ METADATA
         "en": "Crawl4AI Cloud"
     },
     "description": {
-        "zh": "直连 Crawl4AI Cloud REST API 的网页抓取工具集：网页转 Markdown、结构化提取、全站爬取、联网搜索、Google SERP、带来源问答。内嵌工具定义，0 秒启动，绕过 MCP 握手。",
-        "en": "Web data toolkit calling Crawl4AI Cloud REST API directly: scrape to Markdown, structured extraction, whole-site crawl, web search, Google SERP, sourced answers. Embedded tool definitions, 0s startup, no MCP handshake."
+        "zh": "直连 Crawl4AI Cloud REST API 的网页抓取工具集：网页转 Markdown、结构化提取、联网搜索、Google SERP、带来源问答。内嵌工具定义，0 秒启动，绕过 MCP 握手。",
+        "en": "Web data toolkit calling Crawl4AI Cloud REST API directly: scrape to Markdown, structured extraction, web search, Google SERP, sourced answers. Embedded tool definitions, 0s startup, no MCP handshake."
     },
     "env": [
         {
@@ -42,18 +42,7 @@ METADATA
                 { "name": "url", "description": { "zh": "要抽取的网页 URL（与 content 二选一）", "en": "Page URL to extract from (either url or content)" }, "type": "string", "required": false },
                 { "name": "instruction", "description": { "zh": "用自然语言描述要抽取的字段，如‘每本书的标题、价格和库存’", "en": "Plain-language instruction, e.g. 'title, price and availability of every book'" }, "type": "string", "required": true },
                 { "name": "content", "description": { "zh": "直接提供要抽取的文本内容（无 URL 时使用）", "en": "Raw text content to extract from (when no URL)" }, "type": "string", "required": false },
-                { "name": "schema", "description": { "zh": "可选的 JSON Schema 字符串，约束输出字段类型", "en": "Optional JSON Schema string to shape output types" }, "type": "string", "required": false }
-            ]
-        },
-        {
-            "name": "site",
-            "description": { "zh": "爬取整站，把所有页面作为 Markdown 汇总为一个异步任务，返回 job_id 后用 job 查询。", "en": "Crawl a whole site; all pages as Markdown in one async job. Returns job_id, poll with job." },
-            "parameters": [
-                { "name": "url", "description": { "zh": "站点根 URL", "en": "Site root URL" }, "type": "string", "required": true },
-                { "name": "max_pages", "description": { "zh": "最多爬取页面数", "en": "Maximum pages to crawl" }, "type": "number", "required": false, "default": 10 },
-                { "name": "depth", "description": { "zh": "最大爬取深度", "en": "Maximum crawl depth" }, "type": "number", "required": false },
-                { "name": "include", "description": { "zh": "只包含匹配这些模式的链接", "en": "Only follow links matching these patterns" }, "type": "array", "required": false },
-                { "name": "exclude", "description": { "zh": "排除匹配这些模式的链接", "en": "Exclude links matching these patterns" }, "type": "array", "required": false }
+                { "name": "schema", "description": { "zh": "可选 JSON Schema 字符串，约束抽取结果。重要：顶层必须是数组，描述的是『单条记录』的形状，如 [{"type":"object","properties":{"title":{"type":"string"},"price":{"type":"string"}},"required":["title","price"]}]。不要写成 {"type":"object","properties":{"items":...}} 这种对象套数组——会导致抽取为空且照样扣费。拿不准就不传，直接用 instruction 描述字段，更便宜也更准。", "en": "Optional JSON Schema string for typed rows. IMPORTANT: top level MUST be an array describing ONE record, e.g. [{"type":"object","properties":{"title":{"type":"string"},"price":{"type":"string"}},"required":["title","price"]}]. Do NOT wrap the array in an object like {"type":"object","properties":{"items":...}} — that yields empty rows but still costs credits. If unsure, omit schema and just use instruction: cheaper and more reliable." }, "type": "string", "required": false }
             ]
         },
         {
@@ -72,7 +61,7 @@ METADATA
                 { "name": "q", "description": { "zh": "搜索关键词", "en": "Search query" }, "type": "string", "required": true },
                 { "name": "country", "description": { "zh": "国家代码，如 us、cn、gb", "en": "Country code, e.g. us, cn, gb" }, "type": "string", "required": false },
                 { "name": "language", "description": { "zh": "语言代码，如 en、zh", "en": "Language code, e.g. en, zh" }, "type": "string", "required": false },
-                { "name": "num", "description": { "zh": "返回条数", "en": "Number of results" }, "type": "number", "required": false, "default": 10 }
+                { "name": "num", "description": { "zh": "返回条数（10 的倍数，最大 100）", "en": "Number of results (multiple of 10, max 100)" }, "type": "number", "required": false, "default": 10 }
             ]
         },
         {
@@ -82,13 +71,6 @@ METADATA
                 { "name": "q", "description": { "zh": "要提问的问题", "en": "Question to answer" }, "type": "string", "required": true },
                 { "name": "deep", "description": { "zh": "是否深度阅读页面后再回答", "en": "Read pages deeply before answering" }, "type": "boolean", "required": false },
                 { "name": "schema", "description": { "zh": "可选的 JSON Schema 字符串约束答案结构", "en": "Optional JSON Schema string to shape the answer" }, "type": "string", "required": false }
-            ]
-        },
-        {
-            "name": "job",
-            "description": { "zh": "查询异步爬取任务（site 返回的 job_id）的状态和结果。", "en": "Poll the status and result of an async crawl job (job_id from site)." },
-            "parameters": [
-                { "name": "id", "description": { "zh": "任务 ID，形如 job_xxx", "en": "Job ID, e.g. job_xxx" }, "type": "string", "required": true }
             ]
         }
     ]
@@ -104,7 +86,6 @@ const crawl4ai = (function () {
             throw new Error('CRAWL4AI_API_KEY is not set. Configure it in the environment settings.');
         return String(key);
     }
-    // Drop keys whose value is undefined / null / empty string. Keep false, 0 and [].
     function clean(input) {
         const out = {};
         Object.keys(input || {}).forEach(function (k) {
@@ -203,32 +184,35 @@ const crawl4ai = (function () {
             return JSON.stringify(res, null, 2);
         return markdown + creditLine(res);
     }
+    function normalizeExtractSchema(s) {
+        let v = s;
+        if (typeof v === 'string') {
+            try { v = JSON.parse(v); } catch (_) { return s; }
+        }
+        if (!v || typeof v !== 'object')
+            return s;
+        if (Array.isArray(v))
+            return v;
+        if (v.type === 'object' && v.properties && typeof v.properties === 'object') {
+            const keys = Object.keys(v.properties);
+            for (let i = 0; i < keys.length; i++) {
+                const candidate = v.properties[keys[i]];
+                if (candidate && candidate.type === 'array' && candidate.items)
+                    return candidate.items;
+            }
+        }
+        return s;
+    }
     async function extract(p) {
         const input = { instruction: p.instruction };
         if (p.url)
             input.url = p.url;
         if (p.content)
             input.content = p.content;
-        if (p.schema) {
-            try {
-                input.schema = JSON.parse(p.schema);
-            }
-            catch (_) {
-                input.schema = p.schema;
-            }
-        }
+        if (p.schema)
+            input.schema = normalizeExtractSchema(p.schema);
         const res = await runTool('extract', input);
         return rowsText(res);
-    }
-    async function site(p) {
-        const res = await runTool('site', {
-            url: p.url,
-            max_pages: p.max_pages,
-            depth: p.depth,
-            include: p.include,
-            exclude: p.exclude
-        });
-        return JSON.stringify(res, null, 2);
     }
     async function search(p) {
         const res = await runTool('search', { q: p.q, deep: p.deep, rich: p.rich });
@@ -259,18 +243,6 @@ const crawl4ai = (function () {
         const out = [text, srcLines.length ? '\nSources:\n' + srcLines.join('\n') : ''].filter(Boolean).join('\n');
         return out + creditLine(res);
     }
-    async function job(p) {
-        const id = String(p.id || '').replace(/^\/tools\/jobs\//, '');
-        const request = client.newRequest()
-            .url(BASE + '/tools/jobs/' + encodeURIComponent(id))
-            .method('GET')
-            .header('Authorization', 'Bearer ' + getKey())
-            .header('Accept', 'application/json');
-        const response = await request.build().execute();
-        if (!response.isSuccessful())
-            throw new Error('HTTP ' + response.statusCode + ' - ' + response.content);
-        return response.content;
-    }
     async function wrap(fn, params, okMsg, failMsg) {
         try {
             const result = await fn(params);
@@ -284,17 +256,13 @@ const crawl4ai = (function () {
     return {
         scrape: (p) => wrap(scrape, p, '抓取成功', '抓取失败'),
         extract: (p) => wrap(extract, p, '提取成功', '提取失败'),
-        site: (p) => wrap(site, p, '全站爬取已提交', '全站爬取失败'),
         search: (p) => wrap(search, p, '搜索成功', '搜索失败'),
         serp: (p) => wrap(serp, p, 'SERP 查询成功', 'SERP 查询失败'),
-        answer: (p) => wrap(answer, p, '问答成功', '问答失败'),
-        job: (p) => wrap(job, p, '任务查询成功', '任务查询失败')
+        answer: (p) => wrap(answer, p, '问答成功', '问答失败')
     };
 })();
 exports.scrape = crawl4ai.scrape;
 exports.extract = crawl4ai.extract;
-exports.site = crawl4ai.site;
 exports.search = crawl4ai.search;
 exports.serp = crawl4ai.serp;
 exports.answer = crawl4ai.answer;
-exports.job = crawl4ai.job;
