@@ -1,6 +1,7 @@
 # Crawl4AI Cloud for Operit
 
 > Operit 脚本包：直连 [Crawl4AI Cloud](https://crawl4ai.com) REST API 的网页抓取工具集。
+> 当前版本：**v1.2.0** · 变更见 [Releases](https://github.com/CH88888/operit-crawl4ai/releases)
 
 工具定义内嵌在脚本的 `METADATA` 里，**0 秒启动，无 MCP 握手**。安装后由 AI 直接调用。
 
@@ -11,7 +12,9 @@
 - 开源仓库：https://github.com/unclecode/crawl4ai
 - 云服务官网：https://crawl4ai.com
 
-当然你通过下面的推荐链接注册获取额外赠送积分：https://crawl4ai.com/r/friend-1dd7
+> 推荐链接说明：下方推荐链接为**推广（affiliate）链接**，你通过它注册/消费可能给本项目带来少量返利，不影响你的费用。无兴趣请直接访问 https://crawl4ai.com 。
+
+推荐链接（affiliate）：https://crawl4ai.com/r/friend-1dd7
 
 ## 为什么是脚本包而不是 MCP / 本地 crawl4ai
 
@@ -33,21 +36,21 @@
 
 ### extract 的 schema 写法（重要）
 
-`extract` 可选传 `schema` 约束输出类型。**顶层必须是数组，描述「单条记录」的形状**：
+`extract` 可选传 `schema` 约束输出类型。官方接受 **object**（每行一条记录的形状）或**顶层数组**（元素是单条记录的 object），两种都合法：
 
 ```json
-[{"type":"object","properties":{"title":{"type":"string"},"price":{"type":"string"}},"required":["title","price"]}]
+{"type":"object","properties":{"title":{"type":"string"},"price":{"type":"string"}},"required":["title","price"]}
 ```
 
-不要写成 `{"type":"object","properties":{"items":{"type":"array",...}}}` 这种对象套数组——会导致抽取为空且照样扣费。本包已内置防呆：检测到对象套数组会自动解包。拿不准就不传 `schema`，直接用 `instruction` 描述字段，更便宜也更准。
+写成 `{"type":"object","properties":{"items":{"type":"array","items":{...}}}}` 这种"只有一个键、值就是数组"的对象，本包会自动解包成 `[items]`；**其他对象一律原样透传给 API，不改写你的结构**。schema 不是合法 JSON 时本地直接报错，不会发请求、不会扣 credits。拿不准就不传 `schema`，直接用 `instruction` 描述字段（或传 `example` 给个样例形状）。
 
 ### serp 的 num 参数
 
-必须是 10 的倍数、最大 100（云端 API 约束，默认 10）。
+云端约束是 10 的倍数、最大 100。本包在本地做**就近归一**：`num=25 → 30`、`0/7 → 10`、`200 → 100`，不传默认 10，不会因为非法 `num` 吃 400。
 
 ## 安装
 
-1. 下载 `crawl4ai.js`（或 Release 里的同名资产）。
+1. 下载 `crawl4ai.js`（或从 [Releases](https://github.com/CH88888/operit-crawl4ai/releases) 下载对应版本的同名资产）。
 2. Operit → 包管理 → 导入包 → 选择 `crawl4ai.js`。
 3. 启用包。
 4. 在「环境配置」里设置 `CRAWL4AI_API_KEY`。
@@ -56,7 +59,7 @@
 
 在 [crawl4ai.com](https://crawl4ai.com) 注册，免费账户每月 1000 credits。Key 形如 `sk_live_...`。
 
-推荐注册链接（支持本项目）：https://crawl4ai.com/r/friend-1dd7
+推荐注册链接（affiliate，支持本项目）：https://crawl4ai.com/r/friend-1dd7
 
 ## 安全 / 脱敏说明
 
