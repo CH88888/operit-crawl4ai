@@ -239,12 +239,7 @@ const crawl4ai = (function () {
     function normalizeExtractSchema(s) {
         let v = s;
         if (typeof v === 'string') {
-            try {
-                v = JSON.parse(v);
-            }
-            catch (_) {
-                return s;
-            }
+            try { v = JSON.parse(v); } catch (_) { return s; }
         }
         if (!v || typeof v !== 'object')
             return s;
