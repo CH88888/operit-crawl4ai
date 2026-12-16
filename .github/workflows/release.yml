@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要创建的版本 tag，例如 v1.2.0（不存在则基于 main 创建）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+      - name: Verify committed bundle matches build
+        run: |
+          if ! cmp -s dist/crawl4ai.js crawl4ai.js; then
+            echo "::error::dist/crawl4ai.js differs from committed crawl4ai.js. Run 'npm run build' and commit crawl4ai.js before tagging."
+            diff -u crawl4ai.js dist/crawl4ai.js | head -80 || true
+            exit 1
+          fi
+          echo "bundle OK: $(wc -c < crawl4ai.js) bytes"
+
+      - name: Verify package.json version matches tag
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          WANT="${TAG#v}"
+          if [ "$VER" != "$WANT" ]; then
+            echo "::error::package.json version ($VER) != tag ($TAG). Bump package.json first."
+            exit 1
+          fi
+          echo "version OK: $VER"
+
+      - name: Create tag if missing (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "tag $TAG already exists"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -m "Release $TAG"
+            git push origin "$TAG"
+          fi
+
+      - name: Publish GitHub Release with crawl4ai.js asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          # 资产名必须是 crawl4ai.js（已在上面校验与 dist 产物一致），README 的下载说明依赖这个文件名
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" crawl4ai.js --clobber
+          else
+            gh release create "$TAG" crawl4ai.js \
+              --title "$TAG" \
+              --generate-notes
+          fi
+          gh release view "$TAG" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'

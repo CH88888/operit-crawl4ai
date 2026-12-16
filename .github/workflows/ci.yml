@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check & build
+        run: npm run build
+
+      - name: Check committed bundle is up to date
+        run: |
+          if ! cmp -s dist/crawl4ai.js crawl4ai.js; then
+            echo "::error::crawl4ai.js is stale. Run 'npm run build' and commit the result."
+            diff -u crawl4ai.js dist/crawl4ai.js | head -60 || true
+            exit 1
+          fi
+          echo "bundle is up to date"
