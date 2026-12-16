@@ -1,5 +1,9 @@
 {
+  "name": "operit-crawl4ai",
+  "version": "1.2.0",
   "private": true,
+  "description": "Operit script package for Crawl4AI Cloud REST API: scrape, extract, search, serp, answer.",
+  "license": "MIT",
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },

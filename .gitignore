@@ -7,3 +7,7 @@ dist/
 .DS_Store
 *.part
 *.tmp
+
+# Operit workspace 自动备份（会反复生成）
+.operit/
+.operit */
