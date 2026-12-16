@@ -2,17 +2,22 @@ name: Release
 
 on:
   push:
+    branches: [main]
     tags:
       - 'v*.*.*'
   workflow_dispatch:
     inputs:
       tag:
-        description: '要创建的版本 tag，例如 v1.2.0（不存在则基于 main 创建）'
+        description: '要发布的版本 tag，例如 v1.2.0（不存在则基于 main 创建）'
         required: true
         type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -43,9 +48,38 @@ jobs:
           fi
           echo "bundle OK: $(wc -c < crawl4ai.js) bytes"
 
-      - name: Verify package.json version matches tag
+      # 三种触发统一在这里算出目标 tag：
+      #   - push tag      → 用 ref_name
+      #   - workflow_dispatch → 用输入
+      #   - push main     → 用 package.json 的 version（版本没动就自动跳过）
+      - name: Resolve tag and skip if already released
+        id: resolve
         env:
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            TAG="$REF_NAME"
+          else
+            TAG="v$(node -p "require('./package.json').version")"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [ "$REF_TYPE" = "branch" ] && gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists, nothing to do"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify package.json version matches tag
+        if: steps.resolve.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
         run: |
           VER=$(node -p "require('./package.json').version")
           WANT="${TAG#v}"
@@ -55,10 +89,10 @@ jobs:
           fi
           echo "version OK: $VER"
 
-      - name: Create tag if missing (manual dispatch)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Create tag if missing
+        if: steps.resolve.outputs.skip != 'true'
         env:
-          TAG: ${{ github.event.inputs.tag }}
+          TAG: ${{ steps.resolve.outputs.tag }}
         run: |
           if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
             echo "tag $TAG already exists"
@@ -70,9 +104,10 @@ jobs:
           fi
 
       - name: Publish GitHub Release with crawl4ai.js asset
+        if: steps.resolve.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          TAG: ${{ steps.resolve.outputs.tag }}
         run: |
           # 资产名必须是 crawl4ai.js（已在上面校验与 dist 产物一致），README 的下载说明依赖这个文件名
           if gh release view "$TAG" >/dev/null 2>&1; then
